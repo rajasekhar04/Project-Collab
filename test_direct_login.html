@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Direct Login & Check</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #2563eb; }
+        button {
+            background: #2563eb;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #1d4ed8; }
+        .step {
+            background: #f0f9ff;
+            border-left: 4px solid #2563eb;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success { color: #22c55e; font-weight: bold; }
+        .error { color: #ef4444; font-weight: bold; }
+        .code {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: monospace;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Login Flow Debugger</h1>
+        <p>This will test each step of the login process.</p>
+        
+        <button onclick="runFullTest()">🚀 Run Complete Test</button>
+        <button onclick="window.open('http://localhost:5173', '_blank')">🌐 Open App in New Tab</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const results = document.getElementById('results');
+        
+        function addStep(title, content, success = true) {
+            const step = document.createElement('div');
+            step.className = 'step';
+            step.innerHTML = `
+                <h3>${success ? '✅' : '❌'} ${title}</h3>
+                <div class="code">${content}</div>
+            `;
+            results.appendChild(step);
+        }
+        
+        async function runFullTest() {
+            results.innerHTML = '<h2>Running Tests...</h2>';
+            
+            // Step 1: Test backend
+            addStep('Step 1: Testing Backend', 'Checking http://localhost:8000/health...');
+            try {
+                const healthRes = await fetch('http://localhost:8000/health');
+                const healthData = await healthRes.json();
+                addStep('Step 1: Backend Health', JSON.stringify(healthData, null, 2), true);
+            } catch (err) {
+                addStep('Step 1: Backend Health', `ERROR: ${err.message}`, false);
+                return;
+            }
+            
+            // Step 2: Clear old data
+            addStep('Step 2: Clearing Old Data', 'Removing old token from localStorage...');
+            localStorage.clear();
+            addStep('Step 2: localStorage Cleared', 'Old data removed', true);
+            
+            // Step 3: Test login
+            addStep('Step 3: Testing Login', 'Sending POST to /auth/login...');
+            try {
+                const loginRes = await fetch('http://localhost:8000/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: 'admin', password: 'admin123' })
+                });
+                
+                const loginData = await loginRes.json();
+                
+                if (loginData.access_token) {
+                    addStep('Step 3: Login Response', 
+                        `Status: ${loginRes.status}\n` +
+                        `Token: ${loginData.access_token.substring(0, 50)}...\n` +
+                        `User: ${loginData.user.username} (${loginData.user.role})`,
+                        true
+                    );
+                    
+                    // Step 4: Save token
+                    addStep('Step 4: Saving Token', 'Writing to localStorage...');
+                    localStorage.setItem('token', loginData.access_token);
+                    
+                    // Step 5: Verify token saved
+                    const savedToken = localStorage.getItem('token');
+                    if (savedToken) {
+                        addStep('Step 5: Token Verification', 
+                            `Token saved successfully!\n` +
+                            `Length: ${savedToken.length} characters\n` +
+                            `First 50 chars: ${savedToken.substring(0, 50)}...`,
+                            true
+                        );
+                        
+                        // Step 6: Test /users/me endpoint
+                        addStep('Step 6: Testing /users/me', 'Checking if token works...');
+                        try {
+                            const meRes = await fetch('http://localhost:8000/users/me', {
+                                headers: { 'Authorization': `Bearer ${savedToken}` }
+                            });
+                            
+                            if (meRes.ok) {
+                                const meData = await meRes.json();
+                                addStep('Step 6: /users/me Response', 
+                                    `Status: ${meRes.status}\n` +
+                                    `User: ${JSON.stringify(meData, null, 2)}`,
+                                    true
+                                );
+                                
+                                // Step 7: Ready to redirect
+                                addStep('Step 7: All Tests Passed!', 
+                                    '✅ Backend is working\n' +
+                                    '✅ Login is working\n' +
+                                    '✅ Token is saved\n' +
+                                    '✅ Token is valid\n\n' +
+                                    'NOW: Open http://localhost:5173 and try to login\n' +
+                                    'The token is already in localStorage!',
+                                    true
+                                );
+                                
+                                // Add a button to go to dashboard with token
+                                const btn = document.createElement('button');
+                                btn.textContent = '🚀 Open Dashboard (Token Already Set)';
+                                btn.style.fontSize = '18px';
+                                btn.style.marginTop = '20px';
+                                btn.onclick = () => {
+                                    window.open('http://localhost:5173/dashboard', '_blank');
+                                };
+                                results.appendChild(btn);
+                                
+                            } else {
+                                const errorData = await meRes.json();
+                                addStep('Step 6: /users/me Failed', 
+                                    `Status: ${meRes.status}\n` +
+                                    `Error: ${JSON.stringify(errorData, null, 2)}`,
+                                    false
+                                );
+                            }
+                        } catch (err) {
+                            addStep('Step 6: /users/me Error', `ERROR: ${err.message}`, false);
+                        }
+                        
+                    } else {
+                        addStep('Step 5: Token Verification', 
+                            'ERROR: Token not found in localStorage!',
+                            false
+                        );
+                    }
+                    
+                } else {
+                    addStep('Step 3: Login Failed', 
+                        `Status: ${loginRes.status}\n` +
+                        `Response: ${JSON.stringify(loginData, null, 2)}`,
+                        false
+                    );
+                }
+                
+            } catch (err) {
+                addStep('Step 3: Login Error', `ERROR: ${err.message}`, false);
+            }
+        }
+    </script>
+</body>
+</html>
+

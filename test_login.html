@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevCollab Login Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #2563eb; }
+        button {
+            background: #2563eb;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #1d4ed8; }
+        #log {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .success { color: #00ff00; font-weight: bold; }
+        .error { color: #ff4444; font-weight: bold; }
+        .info { color: #ffaa00; }
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 200px;
+            margin: 5px;
+        }
+        .input-group {
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 DevCollab Login Tester</h1>
+        <p>This will test if the login is working correctly.</p>
+        
+        <div class="input-group">
+            <label>Username:</label>
+            <input type="text" id="username" value="admin" />
+        </div>
+        
+        <div class="input-group">
+            <label>Password:</label>
+            <input type="password" id="password" value="admin123" />
+        </div>
+        
+        <button onclick="testBackend()">1. Test Backend Health</button>
+        <button onclick="testLogin()">2. Test Login API</button>
+        <button onclick="testAndRedirect()">3. Login & Go to Dashboard</button>
+        <button onclick="clearLog()">Clear Log</button>
+        
+        <div id="log"></div>
+    </div>
+
+    <script>
+        const log = document.getElementById('log');
+        
+        function clearLog() {
+            log.textContent = '';
+        }
+        
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            log.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            log.scrollTop = log.scrollHeight;
+        }
+        
+        async function testBackend() {
+            clearLog();
+            addLog('=== Testing Backend Health ===', 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/health');
+                addLog(`✅ Backend Status: ${response.status}`, 'success');
+                
+                const data = await response.json();
+                addLog(`✅ Response: ${JSON.stringify(data)}`, 'success');
+                
+                if (response.ok) {
+                    addLog('✅ Backend is working!', 'success');
+                } else {
+                    addLog('❌ Backend returned error', 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Error: ${error.message}`, 'error');
+                addLog('❌ Backend is not running or not accessible!', 'error');
+            }
+        }
+        
+        async function testLogin() {
+            clearLog();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            addLog('=== Testing Login ===', 'info');
+            addLog(`Username: ${username}`, 'info');
+            addLog(`Password: ${'*'.repeat(password.length)}`, 'info');
+            addLog('', 'info');
+            addLog('Sending request to: http://localhost:8000/auth/login', 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                addLog(`✅ Response Status: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                const data = await response.json();
+                addLog('', 'info');
+                addLog('Response Data:', 'info');
+                addLog(JSON.stringify(data, null, 2), 'info');
+                
+                if (data.access_token) {
+                    addLog('', 'info');
+                    addLog('✅ Login Successful!', 'success');
+                    addLog(`✅ Token: ${data.access_token.substring(0, 50)}...`, 'success');
+                    addLog(`✅ User: ${data.user.username} (${data.user.role})`, 'success');
+                } else if (data.detail) {
+                    addLog(`❌ Error: ${data.detail}`, 'error');
+                } else {
+                    addLog('❌ No token in response', 'error');
+                }
+            } catch (error) {
+                addLog('', 'info');
+                addLog(`❌ Error: ${error.message}`, 'error');
+                addLog('❌ Could not connect to backend!', 'error');
+            }
+        }
+        
+        async function testAndRedirect() {
+            clearLog();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            addLog('=== Login & Redirect Test ===', 'info');
+            addLog(`Attempting login for: ${username}`, 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                addLog(`Status: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                const data = await response.json();
+                
+                if (data.access_token) {
+                    addLog('✅ Login successful!', 'success');
+                    addLog('✅ Saving token to localStorage...', 'success');
+                    
+                    localStorage.setItem('token', data.access_token);
+                    
+                    const saved = localStorage.getItem('token');
+                    if (saved) {
+                        addLog('✅ Token saved successfully!', 'success');
+                        addLog('', 'info');
+                        addLog('🚀 Redirecting to http://localhost:5173/dashboard in 2 seconds...', 'success');
+                        
+                        setTimeout(() => {
+                            window.location.href = 'http://localhost:5173/dashboard';
+                        }, 2000);
+                    } else {
+                        addLog('❌ Failed to save token to localStorage', 'error');
+                    }
+                } else {
+                    addLog(`❌ Login failed: ${data.detail || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Auto-run on load
+        window.onload = function() {
+            addLog('DevCollab Login Test Ready!', 'success');
+            addLog('Click "1. Test Backend Health" to start', 'info');
+            addLog('', 'info');
+        };
+    </script>
+</body>
+</html>
+
